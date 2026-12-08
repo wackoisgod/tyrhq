@@ -2,6 +2,7 @@
 	import FallbackImage from '$lib/components/FallbackImage.svelte';
 	import DifficultyMeter from '$lib/components/DifficultyMeter.svelte';
 	import { MAX_TANK_NOTES_LENGTH } from '$lib/builds/constants';
+	import { formatShellDamageRange, SHELL_DAMAGE_VARIANCE_PERCENT } from '$lib/game-engine/firepower';
 	import type { TankSummary } from '$lib/types/game';
 
 	let { data } = $props();
@@ -91,7 +92,12 @@
 		{ label: 'Health', value: data.tank.stats.health, unit: '' },
 		{ label: 'Max Speed', value: data.tank.stats.maxSpeed, unit: 'kph' },
 		{ label: 'Reverse Speed', value: data.tank.stats.reverseSpeed, unit: 'kph' },
-		{ label: 'Damage', value: data.tank.stats.damage, unit: '' },
+		{
+			label: 'Damage',
+			value: data.tank.stats.damage,
+			unit: '',
+			damageRange: formatShellDamageRange(data.tank.stats.damage)
+		},
 		{ label: 'Penetration', value: data.tank.stats.penetration, unit: '' },
 		{ label: 'Reload', value: data.tank.stats.reloadTime, unit: 's' },
 		{ label: 'DPM', value: data.tank.stats.dpm, unit: '', groupThousands: true },
@@ -253,6 +259,11 @@
 						<div class="mt-1 text-xl font-semibold text-[var(--hud-text)]">
 							{formatValue(stat.value, stat.unit, stat.groupThousands, stat.precision)}
 						</div>
+						{#if stat.damageRange}
+							<p class="mt-1 text-xs tabular-nums text-[var(--hud-muted)]">
+								{stat.damageRange.min}–{stat.damageRange.max} per shot (±{SHELL_DAMAGE_VARIANCE_PERCENT}%)
+							</p>
+						{/if}
 					</div>
 				{/each}
 				<div

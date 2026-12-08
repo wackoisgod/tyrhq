@@ -34,6 +34,8 @@
 	} from '$lib/game-engine/component-format';
 	import {
 		firepowerDefinitions,
+		formatShellDamageRange,
+		SHELL_DAMAGE_VARIANCE_PERCENT,
 		type Firepower,
 		type FirepowerDefinition,
 		type FirepowerKey
@@ -1935,6 +1937,15 @@
 						{/each}
 					</div>
 
+					{#snippet damageRolls(damage: number)}
+						{@const range = formatShellDamageRange(damage)}
+						{#if range}
+							<p class="mt-0.5 flex flex-wrap justify-end gap-x-2 gap-y-0.5 text-xs leading-tight text-[var(--hud-muted)]">
+								<span>Min {range.min}</span>
+								<span>Max {range.max}</span>
+							</p>
+						{/if}
+					{/snippet}
 					<div
 						class="mt-3 max-h-[min(75vh,640px)] overflow-x-auto overflow-y-auto rounded-sm bg-[var(--hud-surface)] shadow-[inset_0_0_0_1px_rgba(69,73,50,0.15)]"
 					>
@@ -1959,6 +1970,7 @@
 								{#each activeGroupCards as card}
 									{@const breakdownRows = computedBuild.breakdown[card.definition.key] ?? []}
 									{@const sourcesOpen = statSourcesExpanded[card.definition.key] ?? false}
+									{@const isShellDamage = card.definition.key === 'ShellDamage'}
 									<tr
 										class="border-t border-[var(--hud-variant)]/60 align-top hover:bg-[var(--hud-panel-mid)]/35"
 									>
@@ -1970,6 +1982,11 @@
 												class="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-[var(--hud-dim)]"
 											>
 												{card.definition.key}
+												{#if isShellDamage}
+													<span class="font-sans normal-case tracking-normal text-[var(--hud-muted)]">
+														· ±{SHELL_DAMAGE_VARIANCE_PERCENT}% per shot
+													</span>
+												{/if}
 											</div>
 											{#if breakdownRows.length}
 												<button
@@ -1986,11 +2003,17 @@
 											class="whitespace-nowrap px-2 py-2 text-right tabular-nums text-[var(--hud-dim)]"
 										>
 											{formatStatValue(card.base, card.definition.unit)}
+											{#if isShellDamage}
+												{@render damageRolls(card.base)}
+											{/if}
 										</td>
 										<td
 											class="whitespace-nowrap px-2 py-2 text-right tabular-nums text-[var(--hud-text)]"
 										>
 											{formatStatValue(card.value, card.definition.unit)}
+											{#if isShellDamage}
+												{@render damageRolls(card.value)}
+											{/if}
 										</td>
 										<td
 											class={`whitespace-nowrap px-3 py-2 text-right tabular-nums font-semibold ${
