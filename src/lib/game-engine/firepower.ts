@@ -53,6 +53,17 @@ export const firepowerDefinitions: FirepowerDefinition[] = [
 	}
 ];
 
+export const SHELL_DAMAGE_VARIANCE_PERCENT = 15;
+
+export function formatShellDamageRange(damage: number) {
+	if (!Number.isFinite(damage) || damage <= 0) return null;
+
+	const min = (damage * (100 - SHELL_DAMAGE_VARIANCE_PERCENT)) / 100;
+	const max = (damage * (100 + SHELL_DAMAGE_VARIANCE_PERCENT)) / 100;
+	const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+	return { min: format.format(min), max: format.format(max) };
+}
+
 export function calculateFirepower(stats: Record<string, number | undefined>): Firepower | null {
 	const damage = Number(stats.ShellDamage ?? 0);
 	const reload = Number(stats.ReloadTime ?? 0);

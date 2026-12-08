@@ -19,6 +19,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
 	{
+		date: '2026-12-08',
+		title: 'Shell damage ranges',
+		items: [
+			{
+				tag: 'New',
+				text: 'Compare stock and current min and max damage per shot in the build planner, and see stock ranges on vehicle pages.'
+			}
+		]
+	},
+	{
 		date: '2026-11-24',
 		title: 'Sign-in',
 		items: [
