@@ -19,6 +19,20 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
 	{
+		date: '2026-12-11',
+		title: 'Shareable player profiles',
+		items: [
+			{
+				tag: 'New',
+				text: 'Copy your profile link from My Builds to share all your public builds at once.'
+			},
+			{
+				tag: 'Improved',
+				text: 'Browse builds in the same compact list on My Builds and public profiles.'
+			}
+		]
+	},
+	{
 		date: '2026-12-08',
 		title: 'Shell damage ranges',
 		items: [

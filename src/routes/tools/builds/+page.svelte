@@ -977,7 +977,7 @@
 						{#if data.creatorName && data.loadedBuild?.is_public}
 							<div class="mt-1 flex items-center gap-3">
 								<p class="text-xs text-[var(--hud-muted)]">
-									Build by <span class="text-[var(--hud-teal)]">{data.creatorName}</span>
+									Build by <a class="hud-link" href="/players/{data.loadedBuild.user_id}">{data.creatorName}</a>
 								</p>
 								{#if data.user && data.loadedBuild.user_id !== data.user.id}
 									<button
