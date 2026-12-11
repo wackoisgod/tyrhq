@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { getSupabaseAdminClient } from './supabase-admin';
 import {
 	summarizeSingleEliminationFinish,
 	TournamentError,
@@ -8,13 +7,6 @@ import {
 } from './tournaments';
 
 type TournamentStatus = 'draft' | 'open' | 'in_progress' | 'completed' | 'cancelled';
-
-interface ProfileRow {
-	id: string;
-	display_name: string | null;
-	discord_handle: string | null;
-	steam_profile: string | null;
-}
 
 interface TeamRef {
 	id: string;
@@ -134,12 +126,6 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 	return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
 }
 
-function requireAdminClient(): SupabaseClient {
-	const admin = getSupabaseAdminClient();
-	if (!admin) throw new TournamentError('Player profiles require SUPABASE_SERVICE_ROLE_KEY.', 503);
-	return admin;
-}
-
 function recordForPlayer(
 	teamId: string,
 	matches: PlayerCompetitionMatch[],
@@ -233,14 +219,8 @@ export function summarizePlayerCompetition(entries: PlayerCompetitionEntryInput[
 	return { history, stats };
 }
 
-export async function getPlayerCompetitionProfile(userId: string) {
-	if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
-		return null;
-	}
-
-	const admin = requireAdminClient();
-	const [profileResult, membershipResult, rosterResult] = await Promise.all([
-		admin.from('profiles').select('id, display_name, discord_handle, steam_profile').eq('id', userId).maybeSingle<ProfileRow>(),
+export async function getPlayerCompetition(admin: SupabaseClient, userId: string) {
+	const [membershipResult, rosterResult] = await Promise.all([
 		admin
 			.from('team_members')
 			.select('role, joined_at, team:teams(id, slug, name, logo_url, is_disabled)')
@@ -255,8 +235,6 @@ export async function getPlayerCompetitionProfile(userId: string) {
 			.order('joined_at', { ascending: false })
 	]);
 
-	if (profileResult.error) throw new TournamentError('Could not load player profile.', 500);
-	if (!profileResult.data) return null;
 	if (membershipResult.error) throw new TournamentError('Could not load player teams.', 500);
 	let rosterRows = (rosterResult.data as RosterRow[] | null) ?? [];
 	if (rosterResult.error?.message?.includes('unlisted_at')) {
@@ -404,10 +382,6 @@ export async function getPlayerCompetitionProfile(userId: string) {
 	const competition = summarizePlayerCompetition(entries);
 
 	return {
-		id: profileResult.data.id,
-		displayName: profileResult.data.display_name?.trim() || 'Unknown player',
-		discordHandle: profileResult.data.discord_handle?.trim() || null,
-		steamProfile: profileResult.data.steam_profile?.trim() || null,
 		currentTeams,
 		...competition
 	};

@@ -367,6 +367,11 @@
 				Manage your public callsign and control this session. Developer tooling lives under
 				<a class="hud-link" href="/settings/api">Developer API</a>.
 			</p>
+			{#if data.user}
+				<a class="hud-cta-outline mt-4 inline-block px-4 py-2.5" href="/players/{data.user.id}">
+					View Public Profile
+				</a>
+			{/if}
 		{/if}
 
 		{#if displayError}
