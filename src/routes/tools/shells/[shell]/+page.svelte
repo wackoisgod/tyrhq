@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fixedPenetration, fixedVelocity, formatAmmoPercent, projectileMultiplier } from '$lib/game-engine/ammo';
 	import { onMount } from 'svelte';
 	import FallbackImage from '$lib/components/FallbackImage.svelte';
 
@@ -8,8 +9,8 @@
 		damage: 'Damage',
 		penetration: 'Penetration',
 		reload: 'Reload',
-		dispersion: 'Dispersion',
-		detection: 'Detection',
+		dispersion: 'Base Dispersion',
+		detection: 'Shot Reveal',
 		velocity: 'Velocity',
 		maxSpeed: 'Top Speed',
 		reverseSpeed: 'Reverse',
@@ -37,7 +38,7 @@
 		penetration: 'penetration',
 		reload: 'reload',
 		velocity: 'velocity',
-		detection: 'detection',
+		detection: null,
 		dispersion: null,
 		maxSpeed: 'maxSpeed',
 		reverseSpeed: 'reverseSpeed',
@@ -59,16 +60,15 @@
 
 	const accent = $derived(getGroupAccent(data.group));
 
-	function formatDelta(value: number) {
-		const pct = Math.round((value - 1) * 100);
-		if (pct === 0) return '—';
-		return pct > 0 ? `+${pct}%` : `${pct}%`;
+	function fixedStat(key: string) {
+		if (key === 'penetration') return fixedPenetration(data.shell.id);
+		if (key === 'velocity') return fixedVelocity(data.shell.id);
 	}
 
 	function formatStat(key: string, value: number) {
 		if (key === 'reload') return `${value.toFixed(1)} s`;
 		if (key === 'velocity') return `${Math.round(value)} m/s`;
-		if (key === 'detection') return `${Math.round(value)} m`;
+		if (key === 'penetration') return Math.round(value) + ' mm';
 		if (key === 'maxSpeed' || key === 'reverseSpeed' || key === 'strafeSpeed')
 			return `${Math.round(value)} kph`;
 		return Math.round(value).toString();
@@ -81,11 +81,12 @@
 		return isBuff ? 'text-emerald-300' : 'text-rose-300';
 	}
 
-	const modifierEntries = $derived(
-		Object.entries(data.shell.modifiers) as [keyof typeof data.shell.modifiers, number][]
-	);
-
-	const activeModifiers = $derived(modifierEntries.filter(([, value]) => value !== 1));
+	const projectile = $derived(projectileMultiplier(data.shell.id));
+	const modifierEntries = $derived(Object.entries({
+		...data.shell.modifiers,
+		damage: projectile !== 1 ? projectile : data.shell.modifiers.damage
+	}));
+	const activeModifiers = $derived(modifierEntries.filter(([key, value]) => value !== 1 || fixedStat(key) !== undefined));
 
 	let selectedVehicleId = $state<string>('');
 	let hydrated = $state(false);
@@ -238,7 +239,7 @@
 		</div>
 		<div class="mb-4 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
 			<p class="text-xs leading-5 text-[var(--hud-muted)] md:max-w-md">
-				Shells multiply each tank's base stats. Pick a tank to see what this round actually delivers.
+				Pick a tank to preview this shell on its base stats. Equipped shell percentages add to bonuses on the same stat.
 			</p>
 			<div class="flex flex-col gap-1.5">
 				<span class="font-mono text-[10px] uppercase tracking-[0.22em] text-[var(--hud-dim)]">
@@ -305,21 +306,24 @@
 			{#each modifierEntries as [key, value]}
 				{@const statKey = STAT_KEY[key]}
 				{@const baseValue = statKey && selectedVehicle ? selectedVehicle.base[statKey] : null}
-				{@const finalValue = baseValue !== null ? baseValue * value : null}
+				{@const fixed = fixedStat(key)}
+				{@const finalValue = fixed ?? (baseValue !== null ? baseValue * value : null)}
 				{@const tone = modifierTone(key, value)}
 				<div
 					class="rounded-sm bg-[var(--hud-inset)] px-3 py-3 shadow-[inset_2px_0_0_0_rgba(160,170,217,0.18)]"
 				>
 					<div class="font-mono text-[10px] uppercase tracking-[0.2em] text-[var(--hud-dim)]">
-						{MODIFIER_LABELS[key] ?? key}
+						{key === 'damage' && projectile !== 1 ? 'Damage after delay' : MODIFIER_LABELS[key] ?? key}
 					</div>
 					<div
 						class="mt-2 font-[var(--font-display)] text-2xl font-bold leading-none tabular-nums {tone}"
 					>
-						{finalValue !== null ? formatStat(key, finalValue) : formatDelta(value)}
+						{finalValue !== null ? formatStat(key, finalValue) : value === 1 ? '—' : formatAmmoPercent(value)}
 					</div>
 					<div class="mt-2 font-mono text-[10px] tabular-nums leading-none">
-						{#if finalValue !== null && value !== 1}
+						{#if fixed !== undefined}
+							<span class="text-[var(--hud-dim)]">Fixed</span>
+						{:else if finalValue !== null && value !== 1}
 							{@const delta = finalValue - (baseValue ?? 0)}
 							<span class={tone}
 								>{delta > 0 ? '+' : ''}{formatStat(key, delta)}</span
@@ -330,7 +334,7 @@
 						{:else if finalValue !== null}
 							<span class="text-[var(--hud-dim)]">No change</span>
 						{:else}
-							<span class="text-[var(--hud-dim)]">×{value.toFixed(2)}</span>
+							<span class="text-[var(--hud-dim)]">{value === 1 ? 'No change' : 'Relative change'}</span>
 						{/if}
 					</div>
 				</div>

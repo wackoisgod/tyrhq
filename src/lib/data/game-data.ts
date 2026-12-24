@@ -1,3 +1,4 @@
+import { ammoDescription } from '$lib/game-engine/ammo';
 import runtimeData from '$gamedata/generated/runtime.json';
 
 import { fillTemplatedComponentDescription } from '$lib/game-engine/component-format';
@@ -41,6 +42,7 @@ function normalizeBundle(rawBundle: GameDataBundle): GameDataBundle {
 		...rawBundle,
 		ammo: rawBundle.ammo.map((ammo) => ({
 			...ammo,
+			description: ammoDescription(ammo),
 			displayName: ammo.displayName || deriveAmmoDisplayName(ammo.key, ammo.name)
 		})),
 		components: rawBundle.components.map((component) => ({

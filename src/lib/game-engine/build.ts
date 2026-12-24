@@ -1,3 +1,4 @@
+import { fixedPenetration, fixedVelocity, projectileMultiplier } from './ammo';
 import type {
 	AmmoRecord,
 	ComponentRecord,
@@ -383,19 +384,6 @@ type Contribution = {
 	order: number;
 };
 
-/**
- * Per-shot ammo multiplier — applied AFTER aggregator math, since ammo lives outside the
- * GAS attribute aggregator in-engine (the projectile reads vehicle ShellDamage and multiplies
- * by `Shell.DamageModifier`).
- */
-type AmmoContribution = {
-	source: string;
-	attribute: string;
-	/** Multiplier form, e.g. 1.20 for HE +20% shell damage. */
-	multiplier: number;
-	order: number;
-};
-
 type EffectEdit = {
 	attribute: string;
 	value: number;
@@ -518,20 +506,17 @@ function getDescriptionBasedComponentEdits(
  *
  * Math matches the in-engine GAS aggregator:
  *   resolved = ((base + Σadds) × (1 + Σmult_fractions)) ÷ Πdivides
- *   final    = resolved × ammoMultiplier   (ammo is a per-shot multiplier, not aggregator-resident)
  *
  * Per-source breakdown contributions:
  *   add source:       its flat value
  *   mult source:      fraction × (base + Σadds)
  *   divide source:    marginal (sequential, since divides are rare)
- *   ammo:             resolved × (ammoMultiplier − 1)
  *
  * These sum to (final − base), so the breakdown is always self-consistent with the displayed total.
  */
 function resolveStat(
 	base: number,
-	contribs: Contribution[],
-	ammo: AmmoContribution | undefined
+	contribs: Contribution[]
 ): { value: number; entries: BreakdownEntry[] } {
 	const sourceGroups = new Map<
 		string,
@@ -564,13 +549,8 @@ function resolveStat(
 	const overrides = contribs.filter((c) => c.mode === 'override');
 	if (overrides.length > 0) {
 		const winner = overrides[overrides.length - 1];
-		let value = winner.value;
 		accumulate(winner.source, winner.conditional, winner.order, winner.value - base);
-		if (ammo) {
-			value *= ammo.multiplier;
-			accumulate(ammo.source, false, ammo.order, winner.value * (ammo.multiplier - 1));
-		}
-		return { value, entries: buildEntries() };
+		return { value: winner.value, entries: buildEntries() };
 	}
 
 	const adds = contribs.filter((c) => c.mode === 'add');
@@ -597,13 +577,7 @@ function resolveStat(
 		accumulate(c.source, c.conditional, c.order, aggregator - before);
 	}
 
-	let final = aggregator;
-	if (ammo) {
-		final = aggregator * ammo.multiplier;
-		accumulate(ammo.source, false, ammo.order, aggregator * (ammo.multiplier - 1));
-	}
-
-	return { value: final, entries: buildEntries() };
+	return { value: aggregator, entries: buildEntries() };
 }
 
 function getEventStackCount(effect: EffectRecord | undefined, allowMaxStacks: boolean) {
@@ -842,16 +816,8 @@ export function getDefaultSelection(catalog: PlannerCatalog, vehicleId?: string)
  * Aggregator math (matches in-engine GAS aggregator):
  *   resolved = ((base + Σadds) × (1 + Σmult_fractions)) ÷ Πdivides
  *
- * Aggregator-resident sources:
- *   - components (passive + situational)
- *   - talents
- *
- * Per-shot multiplier (applied AFTER aggregator):
- *   - the previewed ammo (one shell's `DamageModifier` etc. per affected stat)
- *
- * This split matters when more than one percent buff hits the same stat: aggregator percents
- * SUM into a single pool (`+5% + +10% = +15%`, applied once), while ammo multiplies on top
- * (so HE's `×1.20` and a `+15%` talent give `×1.20 × 1.15`, not `×1.35`).
+ * Ammo equip effects share the same attribute pools as components and talents.
+ * Momentum modifies the projectile itself after the vehicle stats resolve.
  */
 export function computeBuild(
 	catalog: PlannerCatalog,
@@ -875,7 +841,6 @@ export function computeBuild(
 	}
 
 	const contributions: Contribution[] = [];
-	const ammoContribs: AmmoContribution[] = [];
 	let order = 0;
 
 	const previewAmmo =
@@ -884,28 +849,30 @@ export function computeBuild(
 	if (previewAmmo) {
 		const ammoSource = `Ammo: ${previewAmmo.displayName}`;
 		const m = previewAmmo.modifiers;
-		const ammoTargets: Array<[string, number]> = [
-			['ShellDamage', m.damage],
-			['ShellPenetration', m.penetration],
-			['ReloadTime', m.reload],
-			['IntraClipReloadTime', m.reload],
-			['BaseDispersionPenalty', m.dispersion],
-			['MovementDispersionPenalty', m.dispersion],
-			['HullTraverseDispersionPenalty', m.dispersion],
-			['TurretTraverseDispersionPenalty', m.dispersion],
-			['FiringDispersionPenalty', m.dispersion],
-			['DetectionRadius', m.detection],
-			['ShellVelocity', m.velocity],
-			// While-loaded vehicle speed effects from the ammo's equip effect
-			// (optional — only present on speed-altering rounds like Lightweight/Unstable).
-			['MaxSpeed', m.maxSpeed ?? 1],
-			['MaxReverseSpeed', m.reverseSpeed ?? 1],
-			['MaxStrafingSpeed', m.strafeSpeed ?? 1]
-		];
-		for (const [attribute, multiplier] of ammoTargets) {
-			if (!Number.isFinite(multiplier) || multiplier === 1) continue;
-			ammoContribs.push({ source: ammoSource, attribute, multiplier, order: order++ });
+		const pen = fixedPenetration(previewAmmo.id);
+		const velocity = fixedVelocity(previewAmmo.id);
+		function equip(attribute: string, value = 1, mode: 'mult' | 'override' = 'mult') {
+			if (!Number.isFinite(value) || (mode === 'mult' && value === 1)) return;
+			pushContribution(contributions, { attribute, value, mode, stacks: 1 }, ammoSource, false, order++);
 		}
+		if (projectileMultiplier(previewAmmo.id) === 1) equip('ShellDamage', m.damage);
+		if (pen !== undefined) equip('ShellPenetration', pen, 'override');
+		else equip('ShellPenetration', m.penetration);
+		if (velocity !== undefined) equip('ShellVelocity', velocity, 'override');
+		else equip('ShellVelocity', m.velocity);
+		equip('ReloadTime', m.reload);
+		equip('IntraClipReloadTime', m.reload);
+		equip('BaseDispersionPenalty', m.dispersion);
+		if (previewAmmo.id === 'gargantuan') {
+			equip('MovementDispersionPenalty', m.dispersion);
+			equip('HullTraverseDispersionPenalty', m.dispersion);
+			equip('TurretTraverseDispersionPenalty', m.dispersion);
+			equip('DispersionReductionSpeed', 0.5);
+		}
+		// Silenced overrides shot reveal, which is independent of DetectionRadius.
+		equip('MaxSpeed', m.maxSpeed);
+		equip('MaxReverseSpeed', m.reverseSpeed);
+		equip('MaxStrafingSpeed', m.strafeSpeed);
 	}
 
 	for (const componentId of selection.componentIds) {
@@ -1054,19 +1021,29 @@ export function computeBuild(
 		if (list) list.push(c);
 		else contribsByAttr.set(c.attribute, [c]);
 	}
-	const ammoByAttr = new Map<string, AmmoContribution>();
-	for (const a of ammoContribs) ammoByAttr.set(a.attribute, a);
 
 	for (const stat of statDefinitions) {
 		const key = stat.key;
 		const statContribs = contribsByAttr.get(key) ?? [];
-		const statAmmo = ammoByAttr.get(key);
-		if (statContribs.length === 0 && !statAmmo) continue;
+		if (statContribs.length === 0) continue;
 
 		const baseValue = baseStats[key] ?? (multiplierDefaultStats.has(key) ? 1 : 0);
-		const { value, entries } = resolveStat(baseValue, statContribs, statAmmo);
+		const { value, entries } = resolveStat(baseValue, statContribs);
 		finalStats[key] = value;
 		if (entries.length > 0) breakdown[key] = entries;
+	}
+
+	if (previewAmmo && includeConditionalEffects) {
+		const factor = projectileMultiplier(previewAmmo.id);
+		if (factor !== 1) {
+			const delta = finalStats.ShellDamage * (factor - 1);
+			finalStats.ShellDamage += delta;
+			(breakdown.ShellDamage ??= []).push({
+				source: 'Ammo: ' + previewAmmo.displayName,
+				conditional: true,
+				delta
+			});
+		}
 	}
 
 	return {
@@ -1135,7 +1112,7 @@ export type FirepowerSourceImpact = {
 
 /**
  * Leave-one-out DPM attribution for the previewed ammo and each component and talent.
- * Effects interact (percent bonuses pool, ammo multiplies on top, damage and reload
+ * Effects interact (percent bonuses pool, damage and reload
  * compound), so the impacts need not sum exactly to the build's total DPM change.
  */
 export function computeFirepowerSourceImpacts(
@@ -1162,7 +1139,7 @@ export function computeFirepowerSourceImpacts(
 		// An unknown ammo id previews no ammo, which drops every ammo multiplier.
 		variants.push({
 			source: `Ammo: ${previewAmmo.displayName}`,
-			conditional: false,
+			conditional: projectileMultiplier(previewAmmo.id) !== 1,
 			selection: {
 				...selection,
 				ammoIds: selection.ammoIds.map((id, index) => (index === selection.previewAmmoSlot ? '' : id))

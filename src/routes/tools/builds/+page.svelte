@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ammoChips, projectileMultiplier } from '$lib/game-engine/ammo';
 	import { goto } from '$app/navigation';
 	import FallbackImage from '$lib/components/FallbackImage.svelte';
 	import ArticleBody from '$lib/contribute/ArticleBody.svelte';
@@ -44,13 +45,6 @@
 	import { onMount } from 'svelte';
 
 	const DRAFT_KEY = 'tyr-planner-draft';
-
-	/** Ammo chip labels where a multiplier below 1 is the buff (faster reload, tighter spread, quieter). */
-	const LOWER_IS_BETTER_AMMO_CHIPS = new Set(['RLD', 'DSP', 'DET']);
-
-	function ammoChipIsBuff(label: string, multiplier: number) {
-		return LOWER_IS_BETTER_AMMO_CHIPS.has(label) ? multiplier < 1 : multiplier > 1;
-	}
 
 	let { data } = $props();
 
@@ -643,6 +637,7 @@
 	];
 
 	const buildHasConditionals = $derived.by(() => {
+		if (computedBuild?.previewAmmo && projectileMultiplier(computedBuild.previewAmmo.id) !== 1) return true;
 		if (!selection) return false;
 		for (const id of selection.componentIds) {
 			if (!id) continue;
@@ -938,6 +933,22 @@
 		return `${shell} ring-[#454932]/18 bg-[var(--hud-surface)] shadow-[inset_3px_0_0_0_rgba(143,147,120,0.15)]${locked}`;
 	}
 </script>
+
+{#snippet ammoBadges(chips: ReturnType<typeof ammoChips>)}
+	<div class="mt-2 flex flex-wrap gap-1.5">
+		{#each chips as chip}
+			<span
+				class={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+					chip.buff === undefined ? 'bg-white/10 text-[var(--hud-text)]'
+						: chip.buff ? 'bg-emerald-400/12 text-emerald-300' : 'bg-rose-400/12 text-rose-300'
+				}`}
+				title={chip.tip}
+			>
+				{chip.label} {chip.text}
+			</span>
+		{/each}
+	</div>
+{/snippet}
 
 <svelte:window
 	onkeydown={(event) => {
@@ -1530,8 +1541,7 @@
 						<div class="flex items-stretch gap-2">
 							{#each currentVehicle.loadout.defaultAmmoIds as _, index}
 								{@const pickedAmmo = catalog.ammoById.get(selection.ammoIds[index])}
-								{@const ammoMods = pickedAmmo?.modifiers}
-								{@const ammoHasStats = ammoMods && (ammoMods.damage !== 1 || ammoMods.penetration !== 1 || ammoMods.reload !== 1 || ammoMods.dispersion !== 1 || ammoMods.detection !== 1 || ammoMods.velocity !== 1 || (ammoMods.maxSpeed ?? 1) !== 1 || (ammoMods.reverseSpeed ?? 1) !== 1 || (ammoMods.strafeSpeed ?? 1) !== 1)}
+								{@const chips = pickedAmmo ? ammoChips(pickedAmmo) : []}
 								<div class="group/ammo relative flex items-stretch gap-0">
 									<div
 										class="relative flex h-[4.5rem] w-[8.75rem] flex-col rounded-sm ring-1 transition {selection.previewAmmoSlot === index
@@ -1603,32 +1613,8 @@
 											<p class="mt-1 text-xs leading-relaxed text-[var(--hud-muted)]">
 												{pickedAmmo.description}
 											</p>
-											{#if ammoHasStats && ammoMods}
-												<div class="mt-2 flex flex-wrap gap-1.5">
-													{#each [
-														{ label: 'DMG', v: ammoMods.damage },
-														{ label: 'PEN', v: ammoMods.penetration },
-														{ label: 'RLD', v: ammoMods.reload },
-														{ label: 'DSP', v: ammoMods.dispersion },
-														{ label: 'DET', v: ammoMods.detection },
-														{ label: 'VEL', v: ammoMods.velocity },
-														{ label: 'SPD', v: ammoMods.maxSpeed ?? 1 },
-														{ label: 'REV', v: ammoMods.reverseSpeed ?? 1 },
-														{ label: 'STR', v: ammoMods.strafeSpeed ?? 1 }
-													] as m}
-														{#if m.v !== 1}
-															<span
-																class={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-																	ammoChipIsBuff(m.label, m.v)
-																		? 'bg-emerald-400/12 text-emerald-300'
-																		: 'bg-rose-400/12 text-rose-300'
-																}`}
-															>
-																{m.label} {m.v > 1 ? '+' : ''}{Math.round((m.v - 1) * 100)}%
-															</span>
-														{/if}
-													{/each}
-												</div>
+											{#if chips.length}
+												{@render ammoBadges(chips)}
 											{:else}
 												<div class="mt-2 text-[10px] uppercase tracking-wider text-[var(--hud-dim)]">
 													Special effect only
@@ -1687,7 +1673,7 @@
 						modifier detail.
 						<span class="mt-1 block text-[var(--hud-dim)]">
 							A <span class="text-[var(--hud-teal)]">teal bolt</span> marks a
-							<strong class="font-medium text-[var(--hud-muted)]">situational</strong> talent (e.g. on-hit,
+							<strong class="font-medium text-[var(--hud-muted)]">situational</strong> effect (e.g. on-hit,
 							while spotted — not plain loadout passives).
 						</span>
 					</p>
@@ -1758,7 +1744,7 @@
 										{#if conditionalValue != null && Math.abs(conditionalValue - value) >= 0.005}
 											<div
 												class="mt-1.5 flex items-center gap-1.5 border-t border-[var(--hud-variant)]/60 pt-1.5 text-xs text-[var(--hud-teal)]"
-												title="Best case: also counts situational talents and components (on-hit, while unspotted, …){assumeMaxStacks ? ' at max stacks' : ''}."
+												title="Best case: also counts situational ammo, talents and components (on-hit, while unspotted, …){assumeMaxStacks ? ' at max stacks' : ''}."
 											>
 												{@render situationalBolt()}
 												<span>With conditional effects</span>
@@ -2293,8 +2279,7 @@
 						<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 							{#each catalog.ammo.filter((a) => modalAmmoSlot !== 1 || a.canLoadSecondary) as ammo}
 								{@const isSelected = selection.ammoIds[modalAmmoSlot] === ammo.id}
-								{@const modifiers = ammo.modifiers}
-								{@const hasStatChanges = modifiers.damage !== 1 || modifiers.penetration !== 1 || modifiers.reload !== 1 || modifiers.dispersion !== 1 || modifiers.detection !== 1 || modifiers.velocity !== 1 || (modifiers.maxSpeed ?? 1) !== 1 || (modifiers.reverseSpeed ?? 1) !== 1 || (modifiers.strafeSpeed ?? 1) !== 1}
+								{@const chips = ammoChips(ammo)}
 								<button
 									type="button"
 									class={`flex flex-col rounded-sm p-4 text-left ring-1 transition ${
@@ -2322,33 +2307,8 @@
 									<p class="mt-1 flex-1 text-xs leading-relaxed text-[var(--hud-muted)]">
 										{ammo.description}
 									</p>
-									{#if hasStatChanges}
-										<div class="mt-2 flex flex-wrap gap-1.5">
-											{#each [
-												{ label: 'DMG', value: modifiers.damage, tip: 'Shell Damage' },
-												{ label: 'PEN', value: modifiers.penetration, tip: 'Shell Penetration' },
-												{ label: 'RLD', value: modifiers.reload, tip: 'Reload Time' },
-												{ label: 'DSP', value: modifiers.dispersion, tip: 'Dispersion (all types)' },
-												{ label: 'DET', value: modifiers.detection, tip: 'Detection Radius' },
-												{ label: 'VEL', value: modifiers.velocity, tip: 'Shell Velocity' },
-												{ label: 'SPD', value: modifiers.maxSpeed ?? 1, tip: 'Top Speed (while loaded)' },
-												{ label: 'REV', value: modifiers.reverseSpeed ?? 1, tip: 'Reverse Speed (while loaded)' },
-												{ label: 'STR', value: modifiers.strafeSpeed ?? 1, tip: 'Strafing Speed (while loaded)' }
-											] as mod}
-												{#if mod.value !== 1}
-													<span
-														class={`rounded-sm px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-															ammoChipIsBuff(mod.label, mod.value)
-																? 'bg-emerald-400/12 text-emerald-300'
-																: 'bg-rose-400/12 text-rose-300'
-														}`}
-														title={`${mod.tip}: ${mod.value > 1 ? '+' : ''}${Math.round((mod.value - 1) * 100)}%`}
-													>
-														{mod.label} {mod.value > 1 ? '+' : ''}{Math.round((mod.value - 1) * 100)}%
-													</span>
-												{/if}
-											{/each}
-										</div>
+									{#if chips.length}
+										{@render ammoBadges(chips)}
 									{:else}
 										<div class="mt-2 text-[10px] uppercase tracking-wider text-[var(--hud-dim)]">
 											No stat modifiers — special effect only

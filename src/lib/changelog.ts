@@ -19,6 +19,20 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
 	{
+		date: '2026-12-24',
+		title: 'Shell damage and build previews',
+		items: [
+			{
+				tag: 'Fixed',
+				text: 'The Build Planner now adds shell damage percentages from ammo, talents and components together before calculating damage and DPM.'
+			},
+			{
+				tag: 'Fixed',
+				text: 'Shell previews now show fixed High Explosive penetration and separate Momentum’s delayed damage bonus from its base damage.'
+			}
+		]
+	},
+	{
 		date: '2026-12-11',
 		title: 'Shareable player profiles',
 		items: [
