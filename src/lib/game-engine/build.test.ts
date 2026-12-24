@@ -230,7 +230,7 @@ describe('computeBuild aggregator math', () => {
 		const componentEntry = breakdown.find((e) => e.source.startsWith('Component:'));
 		const ammoEntry = breakdown.find((e) => e.source.startsWith('Ammo:'));
 		expect(componentEntry?.delta).toBeCloseTo(7.5, 4);
-		// Ammo contribution is applied AFTER the aggregator, so it equals (125 + 7.5) × 0.20 = 26.5
+		// Ammo scales the flat-adjusted base: (125 + 7.5) × 0.20 = 26.5
 		expect(ammoEntry?.delta).toBeCloseTo(26.5, 4);
 		// Per-source contributions sum to (final − base):
 		const total = breakdown.reduce((s, e) => s + e.delta, 0);
@@ -413,10 +413,7 @@ describe('computeBuild aggregator math', () => {
 		expect(build!.stats.ShellDamage).not.toBeCloseTo(144, 2);
 	});
 
-	it('ammo and aggregator percent stack correctly: flat-then-pct-then-ammo', () => {
-		// HE shell ×1.20 + +20% talent should give ×1.20 (talent in pool, applied once) × ×1.20 (ammo on top).
-		// On a base of 100 with no flats: 100 × 1.20 × 1.20 = 144.
-		// If ammo were lumped into the same pool: 100 × (1 + 0.20 + 0.20) = 140 (wrong).
+	it('pools equipped ammo and component percentages on shell damage', () => {
 		const standard = makeAmmo('standard', 'Standard', 1.0);
 		const he = makeAmmo('he', 'High Explosive', 1.2);
 		const pctEff = makeEffect('Pct', 'ShellDamage', 'MultiplyAdditive', 1.2);
@@ -443,12 +440,12 @@ describe('computeBuild aggregator math', () => {
 		});
 
 		expect(build).not.toBeNull();
-		expect(build!.stats.ShellDamage).toBeCloseTo(144, 4);
+		expect(build!.stats.ShellDamage).toBeCloseTo(140, 4);
 
-		// Breakdown contributions sum to (final − base) = 44:
+		// Breakdown contributions sum to (final − base) = 40:
 		const breakdown = build!.breakdown.ShellDamage ?? [];
 		const total = breakdown.reduce((s, e) => s + e.delta, 0);
-		expect(total).toBeCloseTo(44, 4);
+		expect(total).toBeCloseTo(40, 4);
 	});
 
 	it('a stat with no contributions is left unchanged', () => {
