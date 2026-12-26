@@ -14,6 +14,7 @@
 		computeFirepowerSourceImpacts,
 		createPlannerCatalog,
 		descriptionIndicatesStacking,
+		formatStat,
 		formatStatValue,
 		getDefaultSelection,
 		getDeltaTone,
@@ -1988,7 +1989,7 @@
 										<td
 											class="whitespace-nowrap px-2 py-2 text-right tabular-nums text-[var(--hud-dim)]"
 										>
-											{formatStatValue(card.base, card.definition.unit)}
+											{formatStat(card.definition, card.base)}
 											{#if isShellDamage}
 												{@render damageRolls(card.base)}
 											{/if}
@@ -1996,7 +1997,7 @@
 										<td
 											class="whitespace-nowrap px-2 py-2 text-right tabular-nums text-[var(--hud-text)]"
 										>
-											{formatStatValue(card.value, card.definition.unit)}
+											{formatStat(card.definition, card.value)}
 											{#if isShellDamage}
 												{@render damageRolls(card.value)}
 											{/if}
@@ -2010,7 +2011,7 @@
 														: 'text-[var(--hud-dim)]'
 											}`}
 										>
-											{card.delta > 0 ? '+' : ''}{formatStatValue(card.delta, card.definition.unit)}
+											{card.delta > 0 ? '+' : ''}{formatStat(card.definition, card.delta)}
 										</td>
 									</tr>
 									{#if sourcesOpen && breakdownRows.length}
@@ -2052,7 +2053,7 @@
 																: 'text-[var(--hud-dim)]'
 													}`}
 												>
-													{entry.delta > 0 ? '+' : ''}{formatStatValue(entry.delta, card.definition.unit)}
+													{entry.delta > 0 ? '+' : ''}{formatStat(card.definition, entry.delta)}
 												</td>
 											</tr>
 										{/each}

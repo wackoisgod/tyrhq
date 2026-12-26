@@ -260,11 +260,12 @@ function getDescriptionEffectMultiplier(description: string): number {
 /**
  * Components that stack in-game although their tooltip never says "stack": RELENTLESS
  * ADAPTER re-applies its Max Health gain on every module-damage event, up to its GE's
- * stack limit (15). Kept opt-in per component because many component GEs export
+ * stack limit (15), and VULN BREAKER adds 2.5% module damage per module hit, up to 14
+ * stacks. Kept opt-in per component because many component GEs export
  * placeholder stack limits with no gameplay meaning (999 on Power Converter, 50 on
  * Duplicator).
  */
-const trustedStackLimitComponents = new Set(['relentlessadapter']);
+const trustedStackLimitComponents = new Set(['relentlessadapter', 'vulnbreaker']);
 
 /**
  * The tooltip burst multiplier, but only when the burst is missing from the GE data.
@@ -1197,6 +1198,13 @@ export function formatStatValue(value: number, unit?: string) {
 		rounded = value.toFixed(2);
 	}
 	return unit ? `${rounded} ${unit}` : rounded;
+}
+
+/** Format a stat card value or delta the way its definition says players read it. */
+export function formatStat(definition: Pick<StatDefinition, 'unit' | 'fraction'>, value: number) {
+	if (!definition.fraction) return formatStatValue(value, definition.unit);
+	if (!Number.isFinite(value)) return '-';
+	return `${Math.round(value * 1000) / 10}%`;
 }
 
 export function getDeltaTone(definition: Pick<StatDefinition, 'lowerBetter'>, delta: number) {

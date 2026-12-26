@@ -4,10 +4,13 @@ export type StatDefinition = {
 	group: string;
 	unit?: string;
 	lowerBetter?: boolean;
+	/** The attribute is a fraction (0.15) that players read as a percentage (15%). */
+	fraction?: boolean;
 };
 
 export const statDefinitions: StatDefinition[] = [
 	{ key: 'ShellDamage', label: 'Damage', group: 'Weapon' },
+	{ key: 'ExtraDamageToModulesPercent', label: 'Bonus Module Damage', group: 'Weapon', fraction: true },
 	{ key: 'ShellPenetration', label: 'Penetration', group: 'Weapon' },
 	{ key: 'ReloadTime', label: 'Reload Time', group: 'Weapon', unit: 's', lowerBetter: true },
 	{ key: 'IntraClipReloadTime', label: 'Intra Reload', group: 'Weapon', unit: 's', lowerBetter: true },
