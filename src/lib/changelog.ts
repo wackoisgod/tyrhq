@@ -19,6 +19,16 @@ export type ChangelogEntry = {
 
 export const changelog: ChangelogEntry[] = [
 	{
+		date: '2026-12-26',
+		title: 'Module damage in builds',
+		items: [
+			{
+				tag: 'New',
+				text: 'The Build Planner stat breakdown now shows your bonus module damage under Weapon, including Vuln Breaker’s stacks.'
+			}
+		]
+	},
+	{
 		date: '2026-12-24',
 		title: 'Shell damage and build previews',
 		items: [
